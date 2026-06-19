@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>クーポン管理</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --orange:    #ea580c;
+    --orange-lt: #fff7ed;
+    --orange-md: #fed7aa;
+    --orange-dk: #c2410c;
+    --green:     #16a34a;
+    --green-lt:  #dcfce7;
+    --red:       #dc2626;
+    --red-lt:    #fee2e2;
+    --gray-50:   #f9fafb;
+    --gray-100:  #f3f4f6;
+    --gray-200:  #e5e7eb;
+    --gray-400:  #9ca3af;
+    --gray-600:  #6b7280;
+    --gray-700:  #374151;
+    --gray-900:  #111827;
+    --radius:    14px;
+    --shadow:    0 2px 12px rgba(0,0,0,.07);
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", sans-serif;
+    background: linear-gradient(145deg, #fff7ed 0%, #fdf2f8 100%);
+    min-height: 100vh;
+    color: var(--gray-900);
+  }
+
+  /* ── Auth Screen ── */
+  #auth-screen {
+    display: flex; align-items: center; justify-content: center;
+    min-height: 100vh; padding: 24px;
+  }
+  .auth-card {
+    background: #fff; border-radius: 20px; padding: 40px 36px;
+    width: 100%; max-width: 400px; box-shadow: 0 8px 40px rgba(234,88,12,.15);
+    border-top: 4px solid var(--orange);
+  }
+  .auth-card h1 { font-size: 22px; font-weight: 900; color: var(--gray-900); margin-bottom: 6px; }
+  .auth-card .subtitle { font-size: 13px; color: var(--gray-600); margin-bottom: 28px; }
+  .auth-lock { font-size: 48px; text-align: center; margin-bottom: 20px; }
+
+  /* ── App ── */
+  #app { display: none; }
+
+  header {
+    background: #fff; border-bottom: 1px solid var(--orange-md);
+    position: sticky; top: 0; z-index: 100;
+  }
+  .header-inner {
+    max-width: 860px; margin: 0 auto; padding: 14px 20px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .header-title { font-size: 22px; font-weight: 900; }
+  .header-title span { color: var(--orange); }
+  .header-meta { font-size: 12px; color: var(--gray-600); margin-top: 2px; }
+  .btn-logout {
+    font-size: 12px; color: var(--gray-600); background: var(--gray-100);
+    border: none; border-radius: 8px; padding: 6px 12px; cursor: pointer;
+    transition: background .15s;
+  }
+  .btn-logout:hover { background: var(--gray-200); }
+
+  nav {
+    background: #fff; border-bottom: 1px solid var(--gray-200);
+    overflow-x: auto; -webkit-overflow-scrolling: touch;
+  }
+  .nav-inner { max-width: 860px; margin: 0 auto; padding: 0 20px; display: flex; gap: 2px; }
+  .nav-btn {
+    padding: 13px 16px; border: none; background: none; cursor: pointer;
+    font-size: 13px; font-weight: 600; color: var(--gray-600);
+    border-bottom: 3px solid transparent; white-space: nowrap;
+    transition: color .15s, border-color .15s;
+  }
+  .nav-btn.active { color: var(--orange); border-bottom-color: var(--orange); }
+
+  main { max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; }
+
+  /* ── Cards ── */
+  .card {
+    background: #fff; border-radius: var(--radius); padding: 20px;
+    border: 1px solid var(--orange-md); box-shadow: var(--shadow);
+  }
+  .card + .card, .card + .coupon-card, .coupon-card + .card,
+  .coupon-card + .coupon-card { margin-top: 14px; }
+
+  .coupon-card {
+    background: #fff; border-radius: var(--radius); padding: 18px 20px;
+    border: 2px solid var(--orange-md); box-shadow: var(--shadow);
+    transition: border-color .2s;
+  }
+  .coupon-card.soon { border-color: #fca5a5; background: #fff5f5; }
+  .coupon-card.expired-card { border-color: var(--gray-200); opacity: .75; }
+  .coupon-card.used-card { border-color: #86efac; opacity: .8; }
+
+  .coupon-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .coupon-amount { font-size: 26px; font-weight: 900; color: var(--gray-900); }
+  .coupon-amount.used-amount { text-decoration: line-through; color: var(--gray-400); }
+  .coupon-amount span { font-size: 15px; font-weight: 600; margin-left: 4px; }
+  .coupon-loc { font-size: 16px; font-weight: 700; color: var(--orange); margin-top: 4px; }
+  .coupon-loc.muted { color: var(--gray-400); }
+  .coupon-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+  .btn-used {
+    display: flex; align-items: center; gap: 5px;
+    background: var(--green-lt); color: var(--green);
+    border: none; border-radius: 8px; padding: 8px 12px;
+    font-size: 12px; font-weight: 700; cursor: pointer; transition: background .15s;
+  }
+  .btn-used:hover { background: #bbf7d0; }
+  .btn-del {
+    background: var(--red-lt); color: var(--red);
+    border: none; border-radius: 8px; padding: 8px 10px;
+    cursor: pointer; transition: background .15s; display: flex; align-items: center;
+  }
+  .btn-del:hover { background: #fecaca; }
+
+  .coupon-meta { margin-top: 12px; display: flex; flex-direction: column; gap: 5px; }
+  .meta-row { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--gray-700); }
+  .meta-icon { width: 14px; height: 14px; color: var(--gray-400); flex-shrink: 0; }
+  .days-badge {
+    font-weight: 700; font-size: 12px; padding: 2px 8px; border-radius: 999px; margin-left: 6px;
+  }
+  .days-ok   { background: #dcfce7; color: var(--green); }
+  .days-soon { background: #ffedd5; color: var(--orange); }
+  .days-dead { background: var(--red-lt); color: var(--red); }
+  .days-used { background: var(--green-lt); color: var(--green); }
+  .note-box { font-size: 12px; color: var(--gray-600); background: var(--gray-50); border-radius: 8px; padding: 8px 12px; margin-top: 8px; }
+
+  /* ── Filter pills ── */
+  .filter-wrap { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .pill {
+    padding: 6px 14px; border-radius: 999px; border: none; cursor: pointer;
+    font-size: 13px; font-weight: 600; background: var(--gray-100); color: var(--gray-700);
+    transition: background .15s, color .15s;
+  }
+  .pill.active { background: var(--orange); color: #fff; }
+
+  /* ── Form ── */
+  .form-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 16px; }
+  .form-group label { font-size: 12px; font-weight: 700; color: var(--gray-700); }
+  .form-group input, .form-group select, .form-group textarea {
+    padding: 10px 14px; border: 2px solid var(--gray-200); border-radius: 10px;
+    font-size: 14px; font-family: inherit; outline: none; width: 100%;
+    transition: border-color .15s; background: #fff; color: var(--gray-900);
+  }
+  .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+    border-color: var(--orange);
+  }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .form-grid-3 { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; }
+  .form-grid-3 select { width: auto; min-width: 70px; }
+
+  .btn-primary {
+    width: 100%; background: var(--orange); color: #fff; border: none;
+    border-radius: 12px; padding: 14px; font-size: 16px; font-weight: 800;
+    cursor: pointer; margin-top: 8px; transition: background .15s;
+  }
+  .btn-primary:hover { background: var(--orange-dk); }
+
+  .alert { border-radius: 10px; padding: 12px 16px; font-size: 13px; font-weight: 700; margin-bottom: 16px; }
+  .alert-ok  { background: var(--green-lt); color: var(--green); }
+  .alert-err { background: var(--red-lt); color: var(--red); }
+
+  /* ── Calendar ── */
+  .cal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+  .cal-title { font-size: 18px; font-weight: 800; }
+  .cal-nav { display: flex; gap: 6px; }
+  .cal-nav button {
+    padding: 6px 12px; border: none; background: var(--gray-100); border-radius: 8px;
+    cursor: pointer; font-size: 13px; font-weight: 600; color: var(--gray-700);
+    transition: background .15s;
+  }
+  .cal-nav button:hover { background: var(--gray-200); }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+  .cal-dow {
+    text-align: center; font-size: 12px; font-weight: 700; color: var(--gray-600);
+    padding: 6px 0;
+  }
+  .cal-day {
+    aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+    border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer;
+    border: none; background: #fff; color: var(--gray-700); position: relative;
+    transition: background .15s, color .15s;
+  }
+  .cal-day:hover { background: var(--gray-100); }
+  .cal-day.has-coupon { background: #ffedd5; color: var(--orange-dk); font-weight: 800; }
+  .cal-day.selected { background: var(--orange); color: #fff; }
+  .cal-day .dot {
+    position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%);
+    width: 5px; height: 5px; border-radius: 50%; background: var(--orange);
+  }
+  .cal-day.selected .dot { background: #fff; }
+  .cal-empty { aspect-ratio: 1; }
+  .cal-detail { margin-top: 20px; padding-top: 20px; border-top: 2px solid var(--orange-md); }
+
+  /* ── Info banner ── */
+  .banner { border-radius: 12px; padding: 14px 18px; margin-bottom: 16px; }
+  .banner-red   { background: #fff5f5; border: 2px solid #fca5a5; }
+  .banner-green { background: #f0fdf4; border: 2px solid #86efac; }
+  .banner h3 { font-size: 14px; font-weight: 800; margin-bottom: 3px; }
+  .banner-red   h3 { color: var(--red); }
+  .banner-green h3 { color: var(--green); }
+  .banner p { font-size: 12px; }
+  .banner-red   p { color: #ef4444; }
+  .banner-green p { color: #16a34a; }
+
+  /* ── Empty ── */
+  .empty { text-align: center; padding: 60px 20px; color: var(--gray-400); }
+  .empty svg { margin: 0 auto 14px; display: block; }
+  .empty p { font-size: 15px; }
+
+  /* ── Legend ── */
+  .legend { display: flex; gap: 14px; font-size: 11px; color: var(--gray-600); margin-top: 12px; align-items: center; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--orange); display: inline-block; margin-right: 4px; }
+
+  /* ── Password input ── */
+  .pw-group { position: relative; }
+  .pw-group input { padding-right: 44px; }
+  .pw-toggle {
+    position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+    background: none; border: none; cursor: pointer; color: var(--gray-400);
+    font-size: 16px;
+  }
+
+  .section-title { font-size: 15px; font-weight: 800; color: var(--gray-900); margin-bottom: 14px; display: flex; align-items: center; gap: 7px; }
+
+  /* ── Responsive ── */
+  @media (max-width: 500px) {
+    .form-grid { grid-template-columns: 1fr; }
+    .coupon-amount { font-size: 22px; }
+    .btn-used span { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ★ AUTH SCREEN -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-lock">🔐</div>
+    <h1 id="auth-title">クーポン管理</h1>
+    <p class="subtitle" id="auth-sub">パスワードを入力してください</p>
+
+    <div id="auth-setup" style="display:none">
+      <div class="form-group">
+        <label>パスワードを設定（初回のみ）</label>
+        <div class="pw-group">
+          <input type="password" id="pw-new" placeholder="パスワードを入力" autocomplete="new-password">
+          <button class="pw-toggle" onclick="togglePw('pw-new')">👁</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>パスワードを確認</label>
+        <div class="pw-group">
+          <input type="password" id="pw-confirm" placeholder="もう一度入力" autocomplete="new-password">
+          <button class="pw-toggle" onclick="togglePw('pw-confirm')">👁</button>
+        </div>
+      </div>
+      <div id="setup-msg"></div>
+      <button class="btn-primary" onclick="setupPassword()">パスワードを設定して開始</button>
+    </div>
+
+    <div id="auth-login" style="display:none">
+      <div class="form-group">
+        <label>パスワード</label>
+        <div class="pw-group">
+          <input type="password" id="pw-input" placeholder="パスワードを入力" autocomplete="current-password"
+            onkeydown="if(event.key==='Enter')login()">
+          <button class="pw-toggle" onclick="togglePw('pw-input')">👁</button>
+        </div>
+      </div>
+      <div id="login-msg"></div>
+      <button class="btn-primary" onclick="login()">ログイン</button>
+    </div>
+  </div>
+</div>
+
+<!-- ★ APP -->
+<div id="app">
+  <header>
+    <div class="header-inner">
+      <div>
+        <div class="header-title"><span>クーポン</span>管理</div>
+        <div class="header-meta" id="header-meta">読み込み中…</div>
+      </div>
+      <button class="btn-logout" onclick="logout()">🔒 ログアウト</button>
+    </div>
+  </header>
+
+  <nav>
+    <div class="nav-inner">
+      <button class="nav-btn active" data-tab="list"     onclick="switchTab('list')">一覧</button>
+      <button class="nav-btn"        data-tab="calendar" onclick="switchTab('calendar')">カレンダー</button>
+      <button class="nav-btn"        data-tab="add"      onclick="switchTab('add')">＋ 追加</button>
+      <button class="nav-btn"        data-tab="used"     onclick="switchTab('used')">使用済み</button>
+      <button class="nav-btn"        data-tab="expired"  onclick="switchTab('expired')">期限切れ</button>
+    </div>
+  </nav>
+
+  <main>
+    <!-- LIST -->
+    <div id="tab-list">
+      <div class="card" style="margin-bottom:14px">
+        <div class="section-title">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+          場所で絞り込み
+        </div>
+        <div class="filter-wrap" id="loc-pills"></div>
+        <div id="date-filter-info" style="display:none; margin-top:10px; font-size:12px; color:var(--gray-600)">
+          📅 <span id="date-filter-text"></span> で絞り込み中
+          <button onclick="clearDateFilter()" style="margin-left:8px;color:var(--orange);background:none;border:none;cursor:pointer;font-weight:700">✕ 解除</button>
+        </div>
+      </div>
+      <div id="coupon-list"></div>
+    </div>
+
+    <!-- CALENDAR -->
+    <div id="tab-calendar" style="display:none">
+      <div class="card">
+        <div class="cal-header">
+          <div class="cal-title" id="cal-month-label"></div>
+          <div class="cal-nav">
+            <button onclick="calMove(-1)">‹</button>
+            <button onclick="calToday()">今月</button>
+            <button onclick="calMove(1)">›</button>
+          </div>
+        </div>
+        <div class="cal-grid" id="cal-dow">
+          <div class="cal-dow">日</div><div class="cal-dow">月</div><div class="cal-dow">火</div>
+          <div class="cal-dow">水</div><div class="cal-dow">木</div><div class="cal-dow">金</div><div class="cal-dow">土</div>
+        </div>
+        <div class="cal-grid" id="cal-body"></div>
+        <div class="legend"><span><span class="legend-dot"></span>クーポン使用可能日</span></div>
+        <div class="cal-detail" id="cal-detail" style="display:none"></div>
+      </div>
+    </div>
+
+    <!-- ADD -->
+    <div id="tab-add" style="display:none">
+      <div class="card" style="max-width:540px">
+        <div class="section-title">新しいクーポンを追加</div>
+        <div id="add-alert"></div>
+        <div class="form-group">
+          <label>場所（必須）</label>
+          <input type="text" id="f-location" placeholder="例：スターバックス、イオン">
+        </div>
+        <div class="form-group">
+          <label>種類（必須）</label>
+          <input type="text" id="f-category" placeholder="例：コーヒー、パン、日用品">
+        </div>
+        <div class="form-grid-3">
+          <div class="form-group" style="margin-bottom:0">
+            <label>割引額（必須）</label>
+            <input type="number" id="f-discount" placeholder="数字">
+          </div>
+          <div class="form-group" style="margin-bottom:0">
+            <label>単位（必須）</label>
+            <input type="text" id="f-unit" placeholder="例: 円、%、円引き">
+          </div>
+          <div class="form-group" style="margin-bottom:0">
+            <label>種別</label>
+            <select id="f-type">
+              <option value="yen">円</option>
+              <option value="percent">％</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-bottom:16px"></div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>有効開始日（必須）</label>
+            <input type="date" id="f-start">
+          </div>
+          <div class="form-group">
+            <label>有効終了日（必須）</label>
+            <input type="date" id="f-end">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>補足メモ</label>
+          <textarea id="f-notes" rows="3" placeholder="例：会員限定、1回限り、500円以上購入時"></textarea>
+        </div>
+        <button class="btn-primary" onclick="addCoupon()">クーポンを追加する</button>
+      </div>
+    </div>
+
+    <!-- USED -->
+    <div id="tab-used" style="display:none">
+      <div class="banner banner-green" style="margin-bottom:14px">
+        <h3>✅ 使用済みクーポン</h3>
+        <p>使用から1週間後に自動で削除されます</p>
+      </div>
+      <div id="used-list"></div>
+    </div>
+
+    <!-- EXPIRED -->
+    <div id="tab-expired" style="display:none">
+      <div class="banner banner-red" style="margin-bottom:14px">
+        <h3>⏰ 期限切れクーポン</h3>
+        <p>期限切れから1週間後に自動で削除されます</p>
+      </div>
+      <div id="expired-list"></div>
+    </div>
+  </main>
+</div>
+
+<script>
+// ════════════════════════════════════════
+//  STORAGE KEYS
+// ════════════════════════════════════════
+const KEY_DATA = 'coupon_app_data_v3';
+const KEY_HASH = 'coupon_app_pw_hash';
+const KEY_SESSION = 'coupon_app_session';
+
+// ════════════════════════════════════════
+//  SIMPLE HASH (SHA-256 via SubtleCrypto)
+// ════════════════════════════════════════
+async function sha256(str) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
+// ════════════════════════════════════════
+//  AUTH
+// ════════════════════════════════════════
+function togglePw(id) {
+  const el = document.getElementById(id);
+  el.type = el.type === 'password' ? 'text' : 'password';
+}
+
+async function initAuth() {
+  const hash = localStorage.getItem(KEY_HASH);
+  if (!hash) {
+    // 初回 → セットアップ画面
+    document.getElementById('auth-sub').textContent = '初めてのアクセスです。パスワードを設定してください。';
+    document.getElementById('auth-setup').style.display = 'block';
+  } else {
+    // セッション継続チェック
+    const session = sessionStorage.getItem(KEY_SESSION);
+    if (session === hash) { showApp(); return; }
+    document.getElementById('auth-login').style.display = 'block';
+  }
+}
+
+async function setupPassword() {
+  const pw  = document.getElementById('pw-new').value.trim();
+  const pw2 = document.getElementById('pw-confirm').value.trim();
+  const msg = document.getElementById('setup-msg');
+  if (!pw) { msg.innerHTML = '<div class="alert alert-err">パスワードを入力してください</div>'; return; }
+  if (pw !== pw2) { msg.innerHTML = '<div class="alert alert-err">パスワードが一致しません</div>'; return; }
+  if (pw.length < 4) { msg.innerHTML = '<div class="alert alert-err">4文字以上で設定してください</div>'; return; }
+  const hash = await sha256(pw);
+  localStorage.setItem(KEY_HASH, hash);
+  sessionStorage.setItem(KEY_SESSION, hash);
+  showApp();
+}
+
+async function login() {
+  const pw  = document.getElementById('pw-input').value;
+  const msg = document.getElementById('login-msg');
+  const hash = await sha256(pw);
+  if (hash === localStorage.getItem(KEY_HASH)) {
+    sessionStorage.setItem(KEY_SESSION, hash);
+    showApp();
+  } else {
+    msg.innerHTML = '<div class="alert alert-err">パスワードが違います</div>';
+    document.getElementById('pw-input').value = '';
+    document.getElementById('pw-input').focus();
+  }
+}
+
+function logout() {
+  sessionStorage.removeItem(KEY_SESSION);
+  location.reload();
+}
+
+function showApp() {
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  initApp();
+}
+
+// ════════════════════════════════════════
+//  DATA
+// ════════════════════════════════════════
+let state = { active: [], expired: [], used: [] };
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(KEY_DATA);
+    if (raw) state = JSON.parse(raw);
+    if (!state.used) state.used = [];
+  } catch(e) { state = { active: [], expired: [], used: [] }; }
+}
+
+function saveData() {
+  localStorage.setItem(KEY_DATA, JSON.stringify(state));
+}
+
+// ════════════════════════════════════════
+//  DATE UTILS
+// ════════════════════════════════════════
+function todayStr() {
+  return new Date().toISOString().split('T')[0];
+}
+function daysLeft(endDate) {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const end   = new Date(endDate);
+  return Math.ceil((end - today) / 86400000);
+}
+function daysUntilDelete(ts) {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const del   = new Date(new Date(ts).getTime() + 7 * 86400000);
+  return Math.ceil((del - today) / 86400000);
+}
+
+// ════════════════════════════════════════
+//  EXPIRY SWEEP
+// ════════════════════════════════════════
+function sweepExpiry() {
+  const today = todayStr();
+  const nowExpired = [];
+  state.active = state.active.filter(c => {
+    if (c.endDate < today) {
+      nowExpired.push({ ...c, expiredAt: new Date().toISOString(), reason: 'expired' });
+      return false;
+    }
+    return true;
+  });
+  state.expired = [...state.expired, ...nowExpired]
+    .filter(c => daysUntilDelete(c.expiredAt) > 0);
+  state.used = state.used.filter(c => daysUntilDelete(c.usedAt) > 0);
+  saveData();
+}
+
+// ════════════════════════════════════════
+//  APP STATE
+// ════════════════════════════════════════
+let currentTab = 'list';
+let locFilter  = '';
+let selectedDate = null;  // 'YYYY-MM-DD' string
+let calYear, calMonth;    // current calendar display
+
+function initApp() {
+  loadData();
+  sweepExpiry();
+  const now = new Date();
+  calYear  = now.getFullYear();
+  calMonth = now.getMonth();
+  renderAll();
+}
+
+function renderAll() {
+  updateHeaderMeta();
+  renderLocPills();
+  renderCouponList();
+  renderCalendar();
+  renderUsed();
+  renderExpired();
+}
+
+// ════════════════════════════════════════
+//  HEADER META
+// ════════════════════════════════════════
+function updateHeaderMeta() {
+  document.getElementById('header-meta').textContent =
+    `有効: ${state.active.length}枚 ／ 使用済み: ${state.used.length}枚 ／ 期限切れ: ${state.expired.length}枚`;
+}
+
+// ════════════════════════════════════════
+//  TABS
+// ════════════════════════════════════════
+function switchTab(tab) {
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  ['list','calendar','add','used','expired'].forEach(t =>
+    document.getElementById('tab-' + t).style.display = t === tab ? 'block' : 'none'
+  );
+  currentTab = tab;
+}
+
+// ════════════════════════════════════════
+//  FILTER PILLS
+// ════════════════════════════════════════
+function renderLocPills() {
+  const locs = [...new Set(state.active.map(c => c.location))];
+  const wrap = document.getElementById('loc-pills');
+  wrap.innerHTML = '';
+  ['', ...locs].forEach(loc => {
+    const btn = document.createElement('button');
+    btn.className = 'pill' + (locFilter === loc ? ' active' : '');
+    btn.textContent = loc || 'すべて';
+    btn.onclick = () => { locFilter = loc; selectedDate = null; renderAll(); };
+    wrap.appendChild(btn);
+  });
+}
+
+// ════════════════════════════════════════
+//  COUPON LIST
+// ════════════════════════════════════════
+function renderCouponList() {
+  // date filter info bar
+  const info = document.getElementById('date-filter-info');
+  if (selectedDate) {
+    info.style.display = 'block';
+    document.getElementById('date-filter-text').textContent =
+      new Date(selectedDate + 'T00:00:00').toLocaleDateString('ja-JP', { month:'long', day:'numeric' });
+  } else {
+    info.style.display = 'none';
+  }
+
+  let coupons = locFilter ? state.active.filter(c => c.location === locFilter) : [...state.active];
+  if (selectedDate) {
+    coupons = coupons.filter(c => c.startDate <= selectedDate && selectedDate <= c.endDate);
+  }
+
+  const el = document.getElementById('coupon-list');
+  if (coupons.length === 0) {
+    el.innerHTML = `<div class="empty">
+      ${svgTag(40)}
+      <p>${locFilter || selectedDate ? '条件に一致するクーポンがありません' : 'クーポンを追加してみましょう'}</p>
+    </div>`;
+    return;
+  }
+
+  el.innerHTML = coupons.map(c => {
+    const dl = daysLeft(c.endDate);
+    const soon = dl <= 3;
+    let badgeClass = dl <= 0 ? 'days-dead' : dl <= 3 ? 'days-soon' : 'days-ok';
+    let badgeText  = dl <= 0 ? '期限切れ' : `あと${dl}日`;
+    return `
+    <div class="coupon-card${soon ? ' soon' : ''}" style="margin-bottom:12px">
+      <div class="coupon-header">
+        <div>
+          <div class="coupon-amount">${esc(c.discount)}<span>${esc(c.unit || (c.discountType==='yen'?'円割引':'% オフ'))}</span></div>
+          <div class="coupon-loc">${esc(c.location)}</div>
+        </div>
+        <div class="coupon-actions">
+          <button class="btn-used" onclick="markUsed(${c.id})">
+            ${svgCheck(14)} <span>使用済み</span>
+          </button>
+          <button class="btn-del" onclick="deleteCoupon(${c.id})" title="削除">${svgTrash(14)}</button>
+        </div>
+      </div>
+      <div class="coupon-meta">
+        <div class="meta-row">${svgTag(13)} ${esc(c.category)}</div>
+        <div class="meta-row">${svgCal(13)} ${esc(c.startDate)} ～ ${esc(c.endDate)}
+          <span class="days-badge ${badgeClass}">${badgeText}</span>
+        </div>
+        ${c.notes ? `<div class="note-box">${esc(c.notes)}</div>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function clearDateFilter() {
+  selectedDate = null;
+  renderAll();
+}
+
+// ════════════════════════════════════════
+//  ADD COUPON
+// ════════════════════════════════════════
+function addCoupon() {
+  const loc   = document.getElementById('f-location').value.trim();
+  const cat   = document.getElementById('f-category').value.trim();
+  const disc  = document.getElementById('f-discount').value.trim();
+  const unit  = document.getElementById('f-unit').value.trim();
+  const dtype = document.getElementById('f-type').value;
+  const start = document.getElementById('f-start').value;
+  const end   = document.getElementById('f-end').value;
+  const notes = document.getElementById('f-notes').value.trim();
+  const alertEl = document.getElementById('add-alert');
+
+  if (!loc || !cat || !disc || !start || !end) {
+    alertEl.innerHTML = '<div class="alert alert-err">⚠️ 必須項目をすべて入力してください</div>';
+    setTimeout(() => alertEl.innerHTML = '', 3000);
+    return;
+  }
+  if (start > end) {
+    alertEl.innerHTML = '<div class="alert alert-err">⚠️ 開始日が終了日より後になっています</div>';
+    setTimeout(() => alertEl.innerHTML = '', 3000);
+    return;
+  }
+
+  state.active.push({ id: Date.now(), location: loc, category: cat, discount: disc,
+    unit: unit || (dtype==='yen'?'円割引':'% オフ'), discountType: dtype,
+    startDate: start, endDate: end, notes, createdAt: new Date().toISOString() });
+  saveData();
+
+  // フォームリセット
+  ['f-location','f-category','f-discount','f-unit','f-notes'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('f-start').value = '';
+  document.getElementById('f-end').value = '';
+  document.getElementById('f-type').value = 'yen';
+
+  alertEl.innerHTML = '<div class="alert alert-ok">✅ クーポンを追加しました！</div>';
+  setTimeout(() => alertEl.innerHTML = '', 3000);
+  renderAll();
+}
+
+// ════════════════════════════════════════
+//  ACTIONS
+// ════════════════════════════════════════
+function deleteCoupon(id) {
+  if (!confirm('このクーポンを削除しますか？')) return;
+  state.active = state.active.filter(c => c.id !== id);
+  saveData(); renderAll();
+}
+
+function markUsed(id) {
+  const c = state.active.find(c => c.id === id);
+  if (!c) return;
+  state.active = state.active.filter(c => c.id !== id);
+  state.used.push({ ...c, usedAt: new Date().toISOString() });
+  saveData(); renderAll();
+}
+
+function deleteUsed(id) {
+  state.used = state.used.filter(c => c.id !== id);
+  saveData(); renderAll();
+}
+
+function deleteExpired(id) {
+  state.expired = state.expired.filter(c => c.id !== id);
+  saveData(); renderAll();
+}
+
+// ════════════════════════════════════════
+//  USED LIST
+// ════════════════════════════════════════
+function renderUsed() {
+  const el = document.getElementById('used-list');
+  if (state.used.length === 0) {
+    el.innerHTML = `<div class="empty">${svgCheck(40)}<p>使用済みクーポンはありません</p></div>`;
+    return;
+  }
+  el.innerHTML = state.used.map(c => {
+    const du = daysUntilDelete(c.usedAt);
+    return `
+    <div class="coupon-card used-card" style="margin-bottom:12px">
+      <div class="coupon-header">
+        <div>
+          <div class="coupon-amount used-amount">${esc(c.discount)}<span>${esc(c.unit||'')}</span></div>
+          <div class="coupon-loc muted">${esc(c.location)}</div>
+        </div>
+        <button class="btn-del" onclick="deleteUsed(${c.id})" title="削除">${svgTrash(14)}</button>
+      </div>
+      <div class="coupon-meta">
+        <div class="meta-row">${svgTag(13)} ${esc(c.category)}</div>
+        <div class="meta-row">${svgCal(13)} ${esc(c.startDate)} ～ ${esc(c.endDate)}</div>
+        <div class="meta-row"><span class="days-badge days-used">削除まであと${du}日</span></div>
+        ${c.notes ? `<div class="note-box">${esc(c.notes)}</div>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ════════════════════════════════════════
+//  EXPIRED LIST
+// ════════════════════════════════════════
+function renderExpired() {
+  const el = document.getElementById('expired-list');
+  if (state.expired.length === 0) {
+    el.innerHTML = `<div class="empty">${svgTag(40)}<p>期限切れクーポンはありません</p></div>`;
+    return;
+  }
+  el.innerHTML = state.expired.map(c => {
+    const du = daysUntilDelete(c.expiredAt);
+    return `
+    <div class="coupon-card expired-card" style="margin-bottom:12px">
+      <div class="coupon-header">
+        <div>
+          <div class="coupon-amount" style="color:var(--gray-400)">${esc(c.discount)}<span>${esc(c.unit||'')}</span></div>
+          <div class="coupon-loc muted">${esc(c.location)}</div>
+        </div>
+        <button class="btn-del" onclick="deleteExpired(${c.id})" title="削除">${svgTrash(14)}</button>
+      </div>
+      <div class="coupon-meta">
+        <div class="meta-row">${svgTag(13)} ${esc(c.category)}</div>
+        <div class="meta-row">${svgCal(13)} ${esc(c.startDate)} ～ ${esc(c.endDate)}</div>
+        <div class="meta-row"><span class="days-badge days-dead">削除まであと${du}日</span></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ════════════════════════════════════════
+//  CALENDAR
+// ════════════════════════════════════════
+function calMove(dir) { calMonth += dir; if (calMonth > 11) { calMonth=0; calYear++; } if (calMonth < 0) { calMonth=11; calYear--; } renderCalendar(); }
+function calToday() { const n = new Date(); calYear=n.getFullYear(); calMonth=n.getMonth(); renderCalendar(); }
+
+function getCouponsForDateStr(ds) {
+  return state.active.filter(c => c.startDate <= ds && ds <= c.endDate);
+}
+
+function renderCalendar() {
+  const label = document.getElementById('cal-month-label');
+  label.textContent = new Date(calYear, calMonth).toLocaleDateString('ja-JP', { year:'numeric', month:'long' });
+
+  const daysInMonth = new Date(calYear, calMonth+1, 0).getDate();
+  const firstDay    = new Date(calYear, calMonth, 1).getDay();
+  const body        = document.getElementById('cal-body');
+  body.innerHTML    = '';
+
+  for (let i = 0; i < firstDay; i++) {
+    const d = document.createElement('div'); d.className='cal-empty'; body.appendChild(d);
+  }
+  for (let day = 1; day <= daysInMonth; day++) {
+    const ds = `${calYear}-${String(calMonth+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+    const hasCoup = getCouponsForDateStr(ds).length > 0;
+    const isSel   = ds === selectedDate;
+    const btn = document.createElement('button');
+    btn.className = 'cal-day' + (hasCoup ? ' has-coupon' : '') + (isSel ? ' selected' : '');
+    btn.textContent = day;
+    if (hasCoup) { const dot = document.createElement('span'); dot.className='dot'; btn.appendChild(dot); }
+    btn.onclick = () => {
+      selectedDate = ds;
+      renderCalendar();
+      renderCouponList();
+      // カレンダー下部に詳細表示
+      const detail = document.getElementById('cal-detail');
+      const coups  = getCouponsForDateStr(ds);
+      detail.style.display = 'block';
+      const dateLabel = new Date(ds + 'T00:00:00').toLocaleDateString('ja-JP', { month:'long', day:'numeric', weekday:'long' });
+      detail.innerHTML = `<div style="font-weight:800;font-size:14px;margin-bottom:10px">${dateLabel} のクーポン</div>` +
+        (coups.length === 0 ? '<p style="color:var(--gray-600);font-size:13px">この日は使えるクーポンがありません</p>' :
+        coups.map(c => `<div style="background:var(--orange-lt);border-radius:10px;padding:10px 14px;margin-bottom:8px">
+          <div style="font-weight:700;color:var(--orange)">${esc(c.location)}</div>
+          <div style="font-size:13px;color:var(--gray-700);margin-top:2px">${esc(c.discount)}${esc(c.unit||'')} — ${esc(c.category)}</div>
+        </div>`).join(''));
+    };
+    body.appendChild(btn);
+  }
+}
+
+// ════════════════════════════════════════
+//  SVG ICONS (inline, no CDN)
+// ════════════════════════════════════════
+function svgTag(s)   { return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>`; }
+function svgCal(s)   { return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`; }
+function svgTrash(s) { return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>`; }
+function svgCheck(s) { return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`; }
+
+// ════════════════════════════════════════
+//  UTILS
+// ════════════════════════════════════════
+function esc(str) {
+  return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ════════════════════════════════════════
+//  BOOT
+// ════════════════════════════════════════
+initAuth();
+</script>
+</body>
+</html>
